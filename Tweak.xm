@@ -216,7 +216,7 @@ static void GSInstallSharingan(UIView *element) {
     GSSharinganView *v = objc_getAssociatedObject(self, &kGSAssociatedKey);
     if (!v) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            GSInstallSharingan(self);
+            GSInstallSharingan((UIView *)self);
         });
         return;
     }

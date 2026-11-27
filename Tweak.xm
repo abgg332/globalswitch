@@ -2,6 +2,7 @@
 #import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
+#import <objc/runtime.h>
 #import "DIVersion.h"
 
 // ==================== 1. 偏好 ====================
@@ -196,7 +197,7 @@ static void GSInstallSharingan(UIView *element) {
 - (instancetype)initWithFrame:(CGRect)frame {
     id orig = %orig;
     dispatch_async(dispatch_get_main_queue(), ^{
-        GSInstallSharingan(orig);
+        GSInstallSharingan((UIView *)orig);
     });
     return orig;
 }
@@ -205,7 +206,7 @@ static void GSInstallSharingan(UIView *element) {
 - (instancetype)initWithStyle:(NSInteger)style {
     id orig = %orig;
     dispatch_async(dispatch_get_main_queue(), ^{
-        GSInstallSharingan(orig);
+        GSInstallSharingan((UIView *)orig);
     });
     return orig;
 }
@@ -222,7 +223,7 @@ static void GSInstallSharingan(UIView *element) {
     dispatch_async(dispatch_get_main_queue(), ^{
         GSSharinganView *vv = objc_getAssociatedObject(self, &kGSAssociatedKey);
         if (vv) {
-            vv.frame = self.bounds;
+            vv.frame = ((UIView *)self).bounds;
             [vv gsLayoutAndRefresh];
         }
     });

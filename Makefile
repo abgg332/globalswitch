@@ -7,7 +7,7 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = GlobalSwitch
 GlobalSwitch_FILES = Tweak.xm
 GlobalSwitch_CFLAGS = -fobjc-arc -Wno-error=deprecated-declarations
-GlobalSwitch_FRAMEWORKS = UIKit Foundation
+GlobalSwitch_FRAMEWORKS = UIKit Foundation QuartzCore
 GlobalSwitch_LDFLAGS = -F$(THEOS_VENDOR_LIBRARY_PATH) -framework CydiaSubstrate
 
 include $(THEOS_MAKE_PATH)/tweak.mk

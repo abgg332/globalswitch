@@ -1,9 +1,9 @@
 Package: com.abgg332.globalswitch
 Name: Global Switch
-Depends: mobilesubstrate
-Version: 2.0.0
+Depends: mobilesubstrate, preferenceloader
+Version: 2.1.0
 Architecture: iphoneos-arm
-Description: 写轮眼开关主题 —— 全局替换系统 UISwitch 为三勾玉写轮眼样式，开启时勾玉缓缓旋转。
+Description: 写轮眼开关主题 —— 全局替换系统 UISwitch，多种款式可选，设置中有插件入口，免注销生效。
 Maintainer: abgg332
 Author: abgg332
 Section: Tweaks

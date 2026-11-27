@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>entry</key>
+	<dict>
+		<key>cell</key>
+		<string>PSLinkCell</string>
+		<key>label</key>
+		<string>写轮眼开关</string>
+	</dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>写轮眼开关主题</string>
+			<key>footerText</key>
+			<string>全局替换系统开关样式。切换款式或开关后立即生效，无需注销。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.abgg332.globalswitch</string>
+			<key>key</key>
+			<string>theme_enabled</string>
+			<key>label</key>
+			<string>启用替换</string>
+			<key>PostNotification</key>
+			<string>com.abgg332.globalswitch.changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.abgg332.globalswitch</string>
+			<key>key</key>
+			<string>theme_style</string>
+			<key>label</key>
+			<string>款式</string>
+			<key>PostNotification</key>
+			<string>com.abgg332.globalswitch.changed</string>
+			<key>items</key>
+			<array>
+				<dict>
+					<key>title</key>
+					<string>写轮眼 · 绯红</string>
+					<key>value</key>
+					<integer>0</integer>
+				</dict>
+				<dict>
+					<key>title</key>
+					<string>写轮眼 · 紫电</string>
+					<key>value</key>
+					<integer>1</integer>
+				</dict>
+				<dict>
+					<key>title</key>
+					<string>三横杠 · 蓝</string>
+					<key>value</key>
+					<integer>2</integer>
+				</dict>
+				<dict>
+					<key>title</key>
+					<string>写轮眼 · 月读</string>
+					<key>value</key>
+					<integer>3</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Global Switch v2.1.0 by abgg332</string>
+		</dict>
+	</array>
+</dict>
+</plist>

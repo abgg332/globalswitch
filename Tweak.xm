@@ -9,8 +9,8 @@ static NSString *const kGSNotify = @"com.example.globalswitch.changed";
 static NSString *const kGSPosKey = @"button_pos";   // v1.1 新增：悬浮球位置（按屏幕比例存储）
 
 static BOOL GSRead(void) {
-    CFBooleanRef v = CFPreferencesCopyAppValue((__bridge CFStringRef)kGSKey,
-                                               (__bridge CFStringRef)kGSAppID);
+    CFBooleanRef v = (CFBooleanRef)CFPreferencesCopyAppValue((__bridge CFStringRef)kGSKey,
+                                                             (__bridge CFStringRef)kGSAppID);
     BOOL on = v ? CFBooleanGetValue(v) : YES;   // 默认值按需求改
     if (v) CFRelease(v);
     return on;
@@ -49,16 +49,17 @@ static void GSWritePos(CGPoint center) {
 }
 
 // ==================== 2. 悬浮球按钮（pan 手势统一处理点击与拖动） ====================
+// 类声明必须放在静态变量之前，否则后面引用 GSButton 时是 unknown type
+@interface GSButton : UIButton
+- (void)gsRefresh;
+@end
+
 static UIWindow *gsWindow = nil;      // window 必须静态持有，防止释放后按钮消失
-static GSButton *gsButton = nil;      // 前向引用（实现在下方）
+static GSButton *gsButton = nil;
 
 static CGPoint gsPanOriginCenter = CGPointZero;  // 拖动开始时 window 中心
 static BOOL gsDidDrag = NO;                       // 本次手势是否发生了拖动（区分点击/拖动）
 static const CGFloat GSDragThreshold = 10.0;      // 位移超过此像素视为拖动
-
-@interface GSButton : UIButton
-- (void)gsRefresh;
-@end
 
 @implementation GSButton
 

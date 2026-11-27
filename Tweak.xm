@@ -134,9 +134,9 @@ static UIBezierPath *GSCirclePath(CGPoint center, CGFloat r) {
         _line0 = [CAShapeLayer layer];
         _line1 = [CAShapeLayer layer];
         _line2 = [CAShapeLayer layer];
-        _line0.lineCap = kCGLineCapRound;
-        _line1.lineCap = kCGLineCapRound;
-        _line2.lineCap = kCGLineCapRound;
+        _line0.lineCap = kCALineCapRound;
+        _line1.lineCap = kCALineCapRound;
+        _line2.lineCap = kCALineCapRound;
         [_group addSublayer:_line0];
         [_group addSublayer:_line1];
         [_group addSublayer:_line2];

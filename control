@@ -1,0 +1,10 @@
+Package: com.example.globalswitch
+Name: Global Switch
+Depends: mobilesubstrate, preferenceloader
+Conflicts: com.example.globalswitch.lite
+Version: 1.1.0
+Architecture: iphoneos-arm
+Description: 全局开关按钮 —— 悬浮球一键切换全局状态，跨进程共享。
+Maintainer: your-name
+Author: your-name
+Section: Tweaks

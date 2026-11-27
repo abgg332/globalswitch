@@ -1,0 +1,120 @@
+name: Build GlobalSwitch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 逐个文件推送会触发一串 run，让它们排队而不是互相取消。
+# cancel-in-progress 必须为 false，否则每个新 run 掐掉上一个 → 全 cancelled 没产物。
+concurrency:
+  group: globalswitch-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version from control
+        run: echo "VERSION=$(awk '/^Version:/{print $2; exit}' control)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: brew install ldid dpkg
+
+      - name: Install Theos (standard)
+        run: |
+          git clone --recursive https://github.com/theos/theos.git ~/theos
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+
+      - name: Install iPhoneOS SDK
+        run: |
+          mkdir -p "$THEOS/sdks"
+          PRIMARY="https://github.com/abgg332/driftisland-pub/releases/download/sdk-cache/iPhoneOS16.5.sdk.tar.xz"
+          FALLBACK="https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz"
+          ok=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            for URL in "$PRIMARY" "$FALLBACK"; do
+              echo "== SDK 下载 第 $i 轮 $URL"
+              if curl -fL --retry 2 --retry-delay 4 --retry-all-errors --connect-timeout 30 -o /tmp/sdk.tar.xz "$URL" \
+                 && tar -tJf /tmp/sdk.tar.xz >/dev/null 2>&1; then
+                ok=1; break
+              fi
+              rm -f /tmp/sdk.tar.xz
+              sleep 8
+            done
+            [ "$ok" = "1" ] && break
+            sleep 20
+          done
+          [ "$ok" = "1" ] || { echo "SDK 下载失败"; exit 1; }
+          tar -xJf /tmp/sdk.tar.xz -C "$THEOS/sdks"
+          ls "$THEOS/sdks"
+
+      # 若以后加了 Swift 目标，取消下面注释（Swift6 加载不了 iOS16.5 SDK 里 Swift5.8 编的 SwiftUI）
+      # - name: Use Xcode iOS SDK for Swift targets
+      #   run: |
+      #     SDKPATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+      #     SDKVER="$(xcrun --sdk iphoneos --show-sdk-version)"
+      #     ln -sfn "$SDKPATH" "$THEOS/sdks/iPhoneOS$SDKVER.sdk"
+      #     echo "TVZ_SDK=$SDKVER" >> "$GITHUB_ENV"
+
+      # rootless：arm64 + arm64e，装到 /var/jb
+      - name: Build rootless package
+        run: |
+          rm -rf .theos obj packages
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless ARCHS="arm64 arm64e"
+          mv packages/*.deb "packages/GlobalSwitch-${VERSION}-无根rootless-arm64-arm64e.deb"
+
+      - name: Upload rootless package
+        uses: actions/upload-artifact@v4
+        with:
+          name: globalswitch-rootless
+          path: packages/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+      # roothide：arm64e，装到 .jbroot
+      - name: Reinstall Theos (roothide fork)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -rf ~/theos "$THEOS"
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/roothide/theos/master/bin/install-theos)" \
+            || echo "== roothide 安装脚本的 SDK 步骤失败，继续自己补"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/theos/sdks"
+          if [ ! -d "$HOME/theos/sdks/iPhoneOS16.5.sdk" ]; then
+            PRIMARY="https://github.com/abgg332/driftisland-pub/releases/download/sdk-cache/iPhoneOS16.5.sdk.tar.xz"
+            FALLBACK="https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz"
+            ok=0
+            for i in 1 2 3 4 5 6 7 8; do
+              for URL in "$PRIMARY" "$FALLBACK"; do
+                if curl -fL --retry 2 --retry-delay 4 --retry-all-errors --connect-timeout 30 -o /tmp/sdk2.tar.xz "$URL" \
+                   && tar -tJf /tmp/sdk2.tar.xz >/dev/null 2>&1; then ok=1; break; fi
+                rm -f /tmp/sdk2.tar.xz; sleep 8
+              done
+              [ "$ok" = "1" ] && break
+              sleep 15
+            done
+            [ "$ok" = "1" ] || { echo "roothide SDK 补齐失败"; exit 1; }
+            tar -xJf /tmp/sdk2.tar.xz -C "$HOME/theos/sdks"
+          fi
+
+      - name: Build roothide package
+        run: |
+          rm -rf .theos obj packages
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide ARCHS=arm64e
+          mv packages/*.deb "packages/GlobalSwitch-${VERSION}-RootHide原生-arm64e.deb"
+
+      - name: Upload roothide package
+        uses: actions/upload-artifact@v4
+        with:
+          name: globalswitch-roothide
+          path: packages/*.deb
+          if-no-files-found: error
+          retention-days: 30

@@ -151,6 +151,7 @@ static GSArtSequence *GSLoadSequence(NSString *slot) {
 @interface GSArtView : UIView
 - (void)gsReloadAll;
 - (void)gsApplyState:(BOOL)on animated:(BOOL)animated;
+- (void)gsTick:(CADisplayLink *)link;
 @end
 
 @implementation GSArtView {

@@ -105,8 +105,9 @@ static GSArtSequence *GSLoadSequence(NSString *slot) {
     BOOL animate = GSPrefBool(kGSKeyAnimate, YES);
     if (self.seq.frames.count < 2 || !animate) {
         // 静态：始终显示首帧
-        if (layer.contents != (__bridge id)self.seq.frames[0])
-            layer.contents = (__bridge id)self.seq.frames[0];
+        id first = self.seq.frames[0];
+        if (layer.contents != first)
+            layer.contents = first;
         return YES;
     }
 
@@ -120,10 +121,28 @@ static GSArtSequence *GSLoadSequence(NSString *slot) {
         dur = [self.seq.durations[self.idx] doubleValue];
         if (dur <= 0) dur = 0.1;
     }
-    layer.contents = (__bridge id)self.seq.frames[self.idx];
+    layer.contents = self.seq.frames[self.idx];
     return YES;
 }
 
+@end
+
+// 弱代理：displayLink 持有 proxy（proxy 弱引用 view），避免 retain 循环
+@interface GSWeakProxy : NSObject
+@property (nonatomic, weak) id target;
++ (instancetype)proxyWithTarget:(id)target;
+- (void)gsTickForward:(CADisplayLink *)link;
+@end
+
+@implementation GSWeakProxy
++ (instancetype)proxyWithTarget:(id)target {
+    GSWeakProxy *p = [[GSWeakProxy alloc] init];
+    p.target = target;
+    return p;
+}
+- (void)gsTickForward:(CADisplayLink *)link {
+    [self.target gsTick:link];
+}
 @end
 
 // ==================== 4. 双层素材开关视图 ====================
@@ -166,12 +185,10 @@ static GSArtSequence *GSLoadSequence(NSString *slot) {
         _trackPlayer = [[GSPlayer alloc] init];
         _knobPlayer  = [[GSPlayer alloc] init];
 
-        // block 版 displayLink + weak self，避免 CADisplayLink retain target 的循环引用
-        __weak typeof(self) wself = self;
-        _link = [CADisplayLink displayLinkWithBlock:^(CADisplayLink *l) {
-            __strong typeof(wself) sself = wself;
-            if (sself) [sself gsTick:l];
-        }];
+        // 弱代理驱动 displayLink：link 持有 proxy，proxy 弱引用自身，无 retain 循环
+        GSWeakProxy *proxy = [GSWeakProxy proxyWithTarget:self];
+        _link = [CADisplayLink displayLinkWithTarget:proxy
+                                            selector:@selector(gsTickForward:)];
         [_link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
 
         [self gsReloadAll];

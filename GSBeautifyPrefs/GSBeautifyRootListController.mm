@@ -8,11 +8,21 @@ static NSString *const kGSDefaults  = @"com.abgg332.gsbeautify";
 static NSString *const kGSMediaDir  = @"/var/mobile/Library/Application Support/GSBeautify/Media";
 static NSString *const kGSNotify    = @"com.abgg332.gsbeautify.preferences-changed";
 
-@class GSBeautifyRootListController;
+// iOS 系统 Preferences 类自带该类方法，仅 Theos 头未声明，补可见性
+@interface PSSpecifier (GSAdditions)
++ (instancetype)groupSpecifierWithHeader:(NSString *)header footer:(NSString *)footer;
+@end
 
-// ==================== 自定义素材条目 Cell（照参考件 MediaCell 的双行布局） ====================
-// 主行：槽位名称（滑块 · 开启（ON））
-// 副行：当前状态 —— 「内置 · 动态眼睛（开启）」或「已导入：xxx.gif」（点击导入 / 长按重置）
+// ==================== 先完整声明 Controller，再写 Cell（避免前向声明） ====================
+@interface GSBeautifyRootListController : PSListController <UIDocumentPickerDelegate>
+@property (nonatomic, copy) NSString *pendingSlot;
+- (NSArray *)specifiers;
+- (void)gsChooseMedia:(PSSpecifier *)specifier;
+- (void)gsResetMedia:(PSSpecifier *)specifier;
+@end
+
+// ==================== 自定义素材条目 Cell（照参考件 MediaCell 双行布局） ====================
+// 主行：槽位名称；副行：内置主题说明 或 已导入文件名（点击导入 / 长按重置）
 @interface GSBeautifyMediaCell : PSTableCell
 @end
 
@@ -45,25 +55,13 @@ static NSString *const kGSNotify    = @"com.abgg332.gsbeautify.preferences-chang
     _titleLabel = [UILabel new];
     _titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightRegular];
     _titleLabel.text = specifier.name;
-    _titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [self.contentView addSubview:_titleLabel];
 
     _subtitleLabel = [UILabel new];
     _subtitleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
     _subtitleLabel.textColor = [UIColor secondaryLabelColor];
     _subtitleLabel.text = [self gsCurrentSubtitle];
-    _subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [self.contentView addSubview:_subtitleLabel];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [_titleLabel.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:10],
-        [_titleLabel.leadingAnchor constraintEqualToAnchor:self.contentView.layoutMarginsGuide.leadingAnchor],
-        [_titleLabel.trailingAnchor lessThanOrEqualToAnchor:self.contentView.layoutMarginsGuide.trailingAnchor],
-        [_subtitleLabel.topAnchor constraintEqualToAnchor:_titleLabel.bottomAnchor constant:3],
-        [_subtitleLabel.leadingAnchor constraintEqualToAnchor:_titleLabel.leadingAnchor],
-        [_subtitleLabel.trailingAnchor lessThanOrEqualToAnchor:self.contentView.layoutMarginsGuide.trailingAnchor],
-        [_subtitleLabel.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8],
-    ]];
 
     // 点击 → 导入；长按 → 重置
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(gsTap)];
@@ -77,6 +75,11 @@ static NSString *const kGSNotify    = @"com.abgg332.gsbeautify.preferences-chang
 
 - (void)layoutSubviews {
     [super layoutSubviews];
+    CGRect b = self.contentView.bounds;
+    CGFloat mx = 16.0;
+    CGFloat w = b.size.width - mx * 2;
+    _titleLabel.frame  = CGRectMake(mx, 9, w, 21);
+    _subtitleLabel.frame = CGRectMake(mx, 32, w, 16);
     _subtitleLabel.text = [self gsCurrentSubtitle];
 }
 
@@ -97,13 +100,6 @@ static NSString *const kGSNotify    = @"com.abgg332.gsbeautify.preferences-chang
 
 // ==================== 根列表 Controller：解析 Root.plist 的 items 构建界面 ====================
 // Root.plist 采用「title + items」新格式，由本类自行解析（与参考件机制一致）
-@interface GSBeautifyRootListController : PSListController <UIDocumentPickerDelegate>
-@property (nonatomic, copy) NSString *pendingSlot;
-- (NSArray *)specifiers;
-- (void)gsChooseMedia:(PSSpecifier *)specifier;
-- (void)gsResetMedia:(PSSpecifier *)specifier;
-@end
-
 @implementation GSBeautifyRootListController
 
 // —— 解析 items 构建 specifiers ——
@@ -177,14 +173,11 @@ static NSString *const kGSNotify    = @"com.abgg332.gsbeautify.preferences-chang
     [super viewWillAppear:animated];
     // 从素材选择页回来时刷新副标题
     dispatch_async(dispatch_get_main_queue(), ^{
-        for (UITableViewCell *c in self.tableView.visibleCells) {
-            [c setNeedsLayout];
-            [c layoutIfNeeded];
-        }
+        [self.tableView reloadData];
     });
 }
 
-// —— 读写偏好（PSLinkListCell / PSSwitchCell 的 get/set 目标） ——
+// —— 读写偏好（PSSwitchCell / PSLinkListCell 的 get/set 目标） ——
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
     if (!key.length) return nil;
@@ -232,7 +225,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
     NSString *dest = [kGSMediaDir stringByAppendingPathComponent:
                       [NSString stringWithFormat:@"%@.%@", slot, ext]];
-    // 参考件行为：为避免读取竞态不删除旧文件，同名直接覆盖
+    // 参考件行为：为避免读取竞态不删除其他文件，同路径直接覆盖
     [fm removeItemAtPath:dest error:nil];
     NSError *err = nil;
     BOOL ok = [fm copyItemAtURL:url toURL:[NSURL fileURLWithPath:dest] error:&err];

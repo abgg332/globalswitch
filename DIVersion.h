@@ -1,6 +1,6 @@
 #ifndef GSBEAUTIFY_VERSION_H
 #define GSBEAUTIFY_VERSION_H
 
-#define GS_VERSION @"3.0.0"
+#define GS_VERSION @"3.1.0"
 
 #endif

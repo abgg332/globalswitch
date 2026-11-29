@@ -6,14 +6,16 @@
 	<dict>
 		<key>cell</key>
 		<string>PSLinkCell</string>
-		<key>label</key>
-		<string>开关美化</string>
 		<key>bundle</key>
 		<string>GSBeautifyPrefs</string>
-		<key>isController</key>
-		<true/>
 		<key>detail</key>
 		<string>GSBeautifyRootListController</string>
+		<key>icon</key>
+		<string>icon</string>
+		<key>label</key>
+		<string>开关美化</string>
+		<key>isController</key>
+		<true/>
 	</dict>
 </dict>
 </plist>

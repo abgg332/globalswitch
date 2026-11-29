@@ -1,7 +1,7 @@
 Package: com.abgg332.gsbeautify
 Name: 开关美化
 Depends: mobilesubstrate, preferenceloader, firmware (>= 15.0)
-Version: 3.0.0
+Version: 3.1.0
 Architecture: iphoneos-arm
 Description: 双层素材动态开关主题 —— 全局替换系统 UISwitch，支持导入 PNG/JPEG/GIF 自定义轨道与滑块素材，设置中有插件入口。
 Maintainer: abgg332

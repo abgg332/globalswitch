@@ -30,3 +30,4 @@ after-stage::
 	@mkdir -p "$(THEOS_STAGING_DIR)/Library/PreferenceBundles/GSBeautifyPrefs.bundle/"
 	@cp GSBeautifyPrefs/Info.plist "$(THEOS_STAGING_DIR)/Library/PreferenceBundles/GSBeautifyPrefs.bundle/Info.plist"
 	@cp GSBeautifyPrefs/Root.plist "$(THEOS_STAGING_DIR)/Library/PreferenceBundles/GSBeautifyPrefs.bundle/Root.plist"
+	@cp GSBeautifyPrefs/icon@2x.png "$(THEOS_STAGING_DIR)/Library/PreferenceBundles/GSBeautifyPrefs.bundle/icon@2x.png"

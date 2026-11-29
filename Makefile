@@ -10,7 +10,8 @@ GSBeautify_CFLAGS = -fobjc-arc -Wno-error=deprecated-declarations
 GSBeautify_FRAMEWORKS = UIKit Foundation QuartzCore ImageIO
 GSBeautify_LDFLAGS = -F$(THEOS_VENDOR_LIBRARY_PATH) -framework CydiaSubstrate
 
-GSBeautifyPrefs_NAME = GSBeautifyPrefs
+# 设置页 bundle：bundle.mk 通过 BUNDLE_NAME 注册实例
+BUNDLE_NAME = GSBeautifyPrefs
 GSBeautifyPrefs_FILES = GSBeautifyPrefs/GSBeautifyRootListController.mm
 GSBeautifyPrefs_INSTALL_PATH = /Library/PreferenceBundles
 GSBeautifyPrefs_FRAMEWORKS = UIKit Foundation Preferences

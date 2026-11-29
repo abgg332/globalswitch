@@ -127,6 +127,15 @@ static GSArtSequence *GSLoadSequence(NSString *slot) {
 
 @end
 
+// ==================== 4. 双层素材开关视图 ====================
+// 轨道层（铺满、圆角裁剪）+ 滑块层（圆形、随开/关左右滑动、可旋转）
+// 未导入素材的槽位使用内置简洁配色
+@interface GSArtView : UIView
+- (void)gsReloadAll;
+- (void)gsApplyState:(BOOL)on animated:(BOOL)animated;
+- (void)gsTick:(CADisplayLink *)link;
+@end
+
 // 弱代理：displayLink 持有 proxy（proxy 弱引用 view），避免 retain 循环
 @interface GSWeakProxy : NSObject
 @property (nonatomic, weak) id target;
@@ -143,15 +152,6 @@ static GSArtSequence *GSLoadSequence(NSString *slot) {
 - (void)gsTickForward:(CADisplayLink *)link {
     [self.target gsTick:link];
 }
-@end
-
-// ==================== 4. 双层素材开关视图 ====================
-// 轨道层（铺满、圆角裁剪）+ 滑块层（圆形、随开/关左右滑动、可旋转）
-// 未导入素材的槽位使用内置简洁配色
-@interface GSArtView : UIView
-- (void)gsReloadAll;
-- (void)gsApplyState:(BOOL)on animated:(BOOL)animated;
-- (void)gsTick:(CADisplayLink *)link;
 @end
 
 @implementation GSArtView {

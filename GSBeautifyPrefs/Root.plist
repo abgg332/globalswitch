@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>title</key>
+	<string>开关美化</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>基本设置</string>
+			<key>footerText</key>
+			<string>启用后用双层素材替换系统开关外观（轨道 + 滑块），不改变开关的真实状态和点击行为。关闭“播放动画”后素材显示静态首帧并停止旋转。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>启用插件</string>
+			<key>key</key>
+			<string>enabled</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.abgg332.gsbeautify</string>
+			<key>PostNotification</key>
+			<string>com.abgg332.gsbeautify.preferences-changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>动画设置</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>播放动画</string>
+			<key>key</key>
+			<string>animate</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.abgg332.gsbeautify</string>
+			<key>PostNotification</key>
+			<string>com.abgg332.gsbeautify.preferences-changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>滑块旋转</string>
+			<key>key</key>
+			<string>rotate</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.abgg332.gsbeautify</string>
+			<key>PostNotification</key>
+			<string>com.abgg332.gsbeautify.preferences-changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>label</key>
+			<string>旋转一周时长</string>
+			<key>key</key>
+			<string>rotationSeconds</string>
+			<key>default</key>
+			<real>2.4</real>
+			<key>validValues</key>
+			<array>
+				<real>1.2</real>
+				<real>2.4</real>
+				<real>4.8</real>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>快速 · 1.2 秒</string>
+				<string>标准 · 2.4 秒</string>
+				<string>舒缓 · 4.8 秒</string>
+			</array>
+			<key>defaults</key>
+			<string>com.abgg332.gsbeautify</string>
+			<key>PostNotification</key>
+			<string>com.abgg332.gsbeautify.preferences-changed</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>自定义素材</string>
+			<key>footerText</key>
+			<string>四个槽位独立导入：支持 PNG / JPEG / GIF 动图（动图会循环播放），从“文件”App 选择（相册图片可先存储到文件）。导入或重置后立即生效，无需注销；未导入的槽位使用内置简洁样式；重置对应项恢复内置样式，不影响其他槽位。GIF 建议不超过 30 MiB / 120 帧。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>滑块 · 开启（ON）</string>
+			<key>action</key>
+			<string>gsChooseMedia:</string>
+			<key>gs_slot</key>
+			<string>knobOn</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>滑块 · 关闭（OFF）</string>
+			<key>action</key>
+			<string>gsChooseMedia:</string>
+			<key>gs_slot</key>
+			<string>knobOff</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>轨道 · 开启（ON）</string>
+			<key>action</key>
+			<string>gsChooseMedia:</string>
+			<key>gs_slot</key>
+			<string>trackOn</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>轨道 · 关闭（OFF）</string>
+			<key>action</key>
+			<string>gsChooseMedia:</string>
+			<key>gs_slot</key>
+			<string>trackOff</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>重置</string>
+			<key>footerText</key>
+			<string>删除对应槽位已导入的素材文件。</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>重置滑块素材（ON / OFF）</string>
+			<key>action</key>
+			<string>gsResetMedia:</string>
+			<key>gs_slot</key>
+			<string>knobOn</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>重置轨道素材（ON / OFF）</string>
+			<key>action</key>
+			<string>gsResetMedia:</string>
+			<key>gs_slot</key>
+			<string>trackOn</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>开关美化 v3.0.0 · 双层素材动态开关主题</string>
+		</dict>
+	</array>
+</dict>
+</plist>

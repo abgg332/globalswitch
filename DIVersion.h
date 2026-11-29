@@ -1,6 +1,6 @@
-#ifndef GLOBALSWITCH_VERSION_H
-#define GLOBALSWITCH_VERSION_H
+#ifndef GSBEAUTIFY_VERSION_H
+#define GSBEAUTIFY_VERSION_H
 
-#define GS_VERSION @"2.1.0"
+#define GS_VERSION @"3.0.0"
 
 #endif

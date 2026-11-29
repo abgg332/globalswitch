@@ -1,251 +1,289 @@
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
+#import <ImageIO/ImageIO.h>
 #import <math.h>
 #import <objc/runtime.h>
 #import "DIVersion.h"
 
 // ==================== 1. 偏好 ====================
-static NSString *const kGSAppID  = @"com.abgg332.globalswitch";
-static NSString *const kGSKeyOn  = @"theme_enabled";
-static NSString *const kGSKeySty = @"theme_style";
-static NSString *const kGSNotify = @"com.abgg332.globalswitch.changed";
+static NSString *const kGSAppID      = @"com.abgg332.gsbeautify";
+static NSString *const kGSKeyEnabled = @"enabled";
+static NSString *const kGSKeyAnimate = @"animate";
+static NSString *const kGSKeyRotate  = @"rotate";
+static NSString *const kGSKeyRotSec  = @"rotationSeconds";
+static NSString *const kGSNotify     = @"com.abgg332.gsbeautify.preferences-changed";
 
-static BOOL GSEnabled(void) {
-    CFBooleanRef v = (CFBooleanRef)CFPreferencesCopyAppValue((__bridge CFStringRef)kGSKeyOn,
+static NSString *const kGSMediaDir = @"/var/mobile/Library/Application Support/GSBeautify/Media";
+
+static BOOL GSPrefBool(NSString *key, BOOL def) {
+    CFBooleanRef v = (CFBooleanRef)CFPreferencesCopyAppValue((__bridge CFStringRef)key,
                                                              (__bridge CFStringRef)kGSAppID);
-    BOOL on = v ? CFBooleanGetValue(v) : YES;   // 默认开启
+    BOOL on = v ? CFBooleanGetValue(v) : def;
     if (v) CFRelease(v);
     return on;
 }
 
-// 款式：0 写轮眼·绯红  1 写轮眼·紫电  2 三横杠·蓝  3 写轮眼·月读
-static NSInteger GSStyle(void) {
-    CFNumberRef v = (CFNumberRef)CFPreferencesCopyAppValue((__bridge CFStringRef)kGSKeySty,
+static double GSPrefDouble(NSString *key, double def) {
+    CFNumberRef v = (CFNumberRef)CFPreferencesCopyAppValue((__bridge CFStringRef)key,
                                                            (__bridge CFStringRef)kGSAppID);
-    NSInteger s = 0;
+    double d = def;
     if (v) {
-        if (!CFNumberGetValue(v, kCFNumberNSIntegerType, &s)) s = 0;
+        if (!CFNumberGetValue(v, kCFNumberDoubleType, &d)) d = def;
         CFRelease(v);
     }
-    return s;
+    return d;
 }
 
-// 款式配色：背景色 + 特征图形（勾玉/横杠）色
-static void GSStyleColors(NSInteger style, BOOL on, UIColor **bg, UIColor **feat) {
-    if (style == 2) {          // 三横杠·蓝
-        *bg   = on ? [UIColor colorWithRed:0.10 green:0.35 blue:0.80 alpha:0.95]
-                   : [UIColor colorWithRed:0.24 green:0.24 blue:0.26 alpha:0.95];
-        *feat = on ? [UIColor colorWithWhite:1.00 alpha:1.0]
-                   : [UIColor colorWithWhite:0.55 alpha:1.0];
-    } else if (style == 1) {   // 写轮眼·紫电
-        *bg   = on ? [UIColor colorWithRed:0.29 green:0.13 blue:0.45 alpha:0.95]
-                   : [UIColor colorWithRed:0.22 green:0.22 blue:0.24 alpha:0.95];
-        *feat = on ? [UIColor colorWithRed:0.08 green:0.02 blue:0.12 alpha:1.0]
-                   : [UIColor colorWithWhite:0.50 alpha:1.0];
-    } else if (style == 3) {   // 写轮眼·月读（黑底红勾玉）
-        *bg   = on ? [UIColor colorWithRed:0.05 green:0.05 blue:0.06 alpha:0.95]
-                   : [UIColor colorWithRed:0.20 green:0.20 blue:0.22 alpha:0.95];
-        *feat = on ? [UIColor colorWithRed:0.80 green:0.15 blue:0.15 alpha:1.0]
-                   : [UIColor colorWithWhite:0.50 alpha:1.0];
-    } else {                   // 写轮眼·绯红（默认）
-        *bg   = on ? [UIColor colorWithRed:0.62 green:0.11 blue:0.11 alpha:0.95]
-                   : [UIColor colorWithRed:0.24 green:0.24 blue:0.26 alpha:0.95];
-        *feat = on ? [UIColor colorWithRed:0.06 green:0.04 blue:0.04 alpha:1.0]
-                   : [UIColor colorWithWhite:0.55 alpha:1.0];
+// 槽位文件：Media/<slot>.<ext>（导入时统一改名）
+static NSString *GSMediaPath(NSString *slot) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSArray *files = [fm contentsOfDirectoryAtPath:kGSMediaDir error:nil];
+    for (NSString *f in files) {
+        if ([[f stringByDeletingPathExtension] isEqualToString:slot]) {
+            return [kGSMediaDir stringByAppendingPathComponent:f];
+        }
     }
+    return nil;
 }
 
-// ==================== 2. 自定义开关视图 ====================
-// 写轮眼类款式（0/1/3）：胶囊背景 + 瞳孔 + 三勾玉，开启时缓缓旋转
-// 三横杠款式（2）：胶囊背景 + 三条圆头横杠，开启时变亮 + 弹跳
-@interface GSCustomSwitchView : UIView
-- (void)gsLayoutAndRefresh;
+// ==================== 2. 素材序列（GIF/PNG 经 ImageIO 解码） ====================
+@interface GSArtSequence : NSObject
+@property (nonatomic, strong) NSArray *frames;                 // CGImageRef（桥接持有）
+@property (nonatomic, strong) NSArray<NSNumber *> *durations;  // 每帧秒数
+@end
+
+@implementation GSArtSequence
+@end
+
+static GSArtSequence *GSLoadSequence(NSString *slot) {
+    NSString *path = GSMediaPath(slot);
+    if (!path) return nil;
+
+    CGImageSourceRef src = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+    if (!src) return nil;
+
+    size_t count = CGImageSourceGetCount(src);
+    if (count == 0) { CFRelease(src); return nil; }
+
+    NSMutableArray *frames = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *durs = [NSMutableArray array];
+    for (size_t i = 0; i < count; i++) {
+        float d = 0.0;
+        NSDictionary *props = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src, i, NULL));
+        NSDictionary *gif = props[(id)kCGImagePropertyGIFDictionary];
+        if (gif) d = [gif[(id)kCGImagePropertyGIFDelayTime] floatValue];
+        if (d < 0.02) d = 0.1;   // 修正浏览器兼容的 0 延时帧
+        CGImageRef img = CGImageSourceCreateImageAtIndex(src, i, NULL);
+        if (img) {
+            [frames addObject:CFBridgingRelease(img)];
+            [durs addObject:@(d)];
+        }
+    }
+    CFRelease(src);
+    if (frames.count == 0) return nil;
+
+    GSArtSequence *seq = [[GSArtSequence alloc] init];
+    seq.frames = frames;
+    seq.durations = durs;
+    return seq;
+}
+
+// ==================== 3. 播放器（每层一个，displayLink 统一驱动） ====================
+@interface GSPlayer : NSObject
+@property (nonatomic, strong) GSArtSequence *seq;
+@property (nonatomic) NSInteger idx;
+@property (nonatomic) double acc;
+- (BOOL)applyToLayer:(CALayer *)layer advance:(double)dt;
+@end
+
+@implementation GSPlayer
+
+- (BOOL)applyToLayer:(CALayer *)layer advance:(double)dt {
+    if (!self.seq || self.seq.frames.count == 0) return NO;
+
+    BOOL animate = GSPrefBool(kGSKeyAnimate, YES);
+    if (self.seq.frames.count < 2 || !animate) {
+        // 静态：始终显示首帧
+        if (layer.contents != (__bridge id)self.seq.frames[0])
+            layer.contents = (__bridge id)self.seq.frames[0];
+        return YES;
+    }
+
+    self.acc += dt;
+    double dur = [self.seq.durations[self.idx] doubleValue];
+    if (dur <= 0) dur = 0.1;
+    int guard = 0;
+    while (self.acc >= dur && guard++ < 240) {
+        self.acc -= dur;
+        self.idx = (self.idx + 1) % self.seq.frames.count;
+        dur = [self.seq.durations[self.idx] doubleValue];
+        if (dur <= 0) dur = 0.1;
+    }
+    layer.contents = (__bridge id)self.seq.frames[self.idx];
+    return YES;
+}
+
+@end
+
+// ==================== 4. 双层素材开关视图 ====================
+// 轨道层（铺满、圆角裁剪）+ 滑块层（圆形、随开/关左右滑动、可旋转）
+// 未导入素材的槽位使用内置简洁配色
+@interface GSArtView : UIView
+- (void)gsReloadAll;
 - (void)gsApplyState:(BOOL)on animated:(BOOL)animated;
 @end
 
-@implementation GSCustomSwitchView {
-    NSInteger _style;
+@implementation GSArtView {
+    CALayer   *_trackLayer;
+    CALayer   *_knobLayer;
+    GSPlayer  *_trackPlayer;
+    GSPlayer  *_knobPlayer;
+    GSArtSequence *_seqTrackOn;
+    GSArtSequence *_seqTrackOff;
+    GSArtSequence *_seqKnobOn;
+    GSArtSequence *_seqKnobOff;
+    CADisplayLink *_link;
+    CGFloat _lastKnobX;
     BOOL _on;
-    CAShapeLayer *_bg;       // 胶囊背景
-    CALayer      *_group;    // 特征层容器（旋转/弹跳动画加在它身上）
-    CAShapeLayer *_pupil;
-    CAShapeLayer *_comma0;
-    CAShapeLayer *_comma1;
-    CAShapeLayer *_comma2;
-    CAShapeLayer *_line0;
-    CAShapeLayer *_line1;
-    CAShapeLayer *_line2;
-}
-
-// 勾玉（magatama）：圆头 + 尖尾的逗号形
-static UIBezierPath *GSMagatamaPath(CGPoint head, CGFloat r, CGFloat tailDir) {
-    UIBezierPath *p = [UIBezierPath bezierPath];
-    CGPoint tip = CGPointMake(head.x + r * 2.0 * cos(tailDir),
-                              head.y + r * 2.0 * sin(tailDir));
-    [p moveToPoint:tip];
-    [p addArcWithCenter:head radius:r
-             startAngle:tailDir + 1.1
-               endAngle:tailDir - 1.1
-             clockwise:YES];
-    [p closePath];
-    return p;
-}
-
-static UIBezierPath *GSCirclePath(CGPoint center, CGFloat r) {
-    return [UIBezierPath bezierPathWithArcCenter:center radius:r
-                                     startAngle:0.0 endAngle:M_PI * 2.0 clockwise:YES];
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (self) {
-        self.userInteractionEnabled = NO;   // 点击交互仍由 UISwitch 自己处理
-        _style = -1;                       // 强制首次重建
+        self.userInteractionEnabled = NO;   // 交互仍由 UISwitch 处理
         _on = NO;
-        [self gsRebuildIfNeeded];
+        _lastKnobX = -1.0;
+
+        _trackLayer = [CALayer layer];
+        _trackLayer.masksToBounds = YES;
+        [self.layer addSublayer:_trackLayer];
+
+        _knobLayer = [CALayer layer];
+        _knobLayer.masksToBounds = YES;
+        [self.layer addSublayer:_knobLayer];
+
+        _trackPlayer = [[GSPlayer alloc] init];
+        _knobPlayer  = [[GSPlayer alloc] init];
+
+        // block 版 displayLink + weak self，避免 CADisplayLink retain target 的循环引用
+        __weak typeof(self) wself = self;
+        _link = [CADisplayLink displayLinkWithBlock:^(CADisplayLink *l) {
+            __strong typeof(wself) sself = wself;
+            if (sself) [sself gsTick:l];
+        }];
+        [_link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+
+        [self gsReloadAll];
     }
     return self;
 }
 
-// 款式变化时重建子层
-- (void)gsRebuildIfNeeded {
-    NSInteger style = GSStyle();
-    if (style == _style && _bg != nil) return;
-    _style = style;
+- (void)gsTick:(CADisplayLink *)link {
+    double dt = link.duration;
+    if (dt <= 0) dt = 1.0 / 60.0;
 
-    if (!_bg)    { _bg = [CAShapeLayer layer]; [self.layer addSublayer:_bg]; }
-    if (!_group) { _group = [CALayer layer];   [self.layer addSublayer:_group]; }
+    BOOL trackOK = [_trackPlayer applyToLayer:_trackLayer advance:dt];
+    BOOL knobOK  = [_knobPlayer applyToLayer:_knobLayer advance:dt];
 
-    [_group.sublayers makeObjectsPerformSelector:@selector(removeFromSuperlayer)];
-    _pupil = nil; _comma0 = _comma1 = _comma2 = nil;
-    _line0 = _line1 = _line2 = nil;
-
-    if (style != 2) {   // 写轮眼类
-        _pupil  = [CAShapeLayer layer];
-        _comma0 = [CAShapeLayer layer];
-        _comma1 = [CAShapeLayer layer];
-        _comma2 = [CAShapeLayer layer];
-        [_group addSublayer:_pupil];
-        [_group addSublayer:_comma0];
-        [_group addSublayer:_comma1];
-        [_group addSublayer:_comma2];
-    } else {            // 三横杠
-        _line0 = [CAShapeLayer layer];
-        _line1 = [CAShapeLayer layer];
-        _line2 = [CAShapeLayer layer];
-        _line0.lineCap = kCALineCapRound;
-        _line1.lineCap = kCALineCapRound;
-        _line2.lineCap = kCALineCapRound;
-        [_group addSublayer:_line0];
-        [_group addSublayer:_line1];
-        [_group addSublayer:_line2];
+    // 内置 fallback：无素材时简洁配色（原生感）
+    if (!trackOK) {
+        if (_trackLayer.contents != nil) _trackLayer.contents = nil;
+        UIColor *bg = _on ? [UIColor colorWithRed:0.35 green:0.62 blue:0.35 alpha:1.0]
+                          : [UIColor colorWithRed:0.82 green:0.82 blue:0.84 alpha:1.0];
+        if (_trackLayer.backgroundColor != bg.CGColor) _trackLayer.backgroundColor = bg.CGColor;
+    } else {
+        if (_trackLayer.backgroundColor != nil) _trackLayer.backgroundColor = nil;
+    }
+    if (!knobOK) {
+        if (_knobLayer.contents != nil) _knobLayer.contents = nil;
+        UIColor *kb = [UIColor colorWithWhite:1.0 alpha:1.0];
+        if (_knobLayer.backgroundColor != kb.CGColor) _knobLayer.backgroundColor = kb.CGColor;
+    } else {
+        if (_knobLayer.backgroundColor != nil) _knobLayer.backgroundColor = nil;
     }
 }
 
-- (void)gsLayoutAndRefresh {
-    [self gsRebuildIfNeeded];
+- (void)gsReloadAll {
+    _seqTrackOn  = GSLoadSequence(@"trackOn");
+    _seqTrackOff = GSLoadSequence(@"trackOff");
+    _seqKnobOn   = GSLoadSequence(@"knobOn");
+    _seqKnobOff  = GSLoadSequence(@"knobOff");
+    [self gsApplyState:_on animated:NO];
+}
+
+- (void)gsLayoutAndRefreshAnimated:(BOOL)animated {
     CGRect b = self.bounds;
     CGFloat h = CGRectGetHeight(b);
-    if (h <= 0) return;
+    CGFloat w = CGRectGetWidth(b);
+    if (h <= 0 || w <= 0) return;
 
-    _bg.frame = b;
-    _bg.path = [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:h / 2.0].CGPath;
+    _trackLayer.frame = b;
+    _trackLayer.cornerRadius = h / 2.0;
 
-    _group.bounds = CGRectMake(0, 0, h, h);
-    _group.position = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
+    CGFloat knobSize = h - 4.0;
+    CGFloat y = 2.0;
+    CGFloat x = _on ? (w - knobSize - 2.0) : 2.0;
+    CGFloat cx = x + knobSize / 2.0;
+    CGFloat cy = y + knobSize / 2.0;
 
-    if (_style != 2) {
-        CGFloat irisR = h * 0.34;
-        CGFloat pr = h * 0.14;
-        _pupil.frame = CGRectMake(irisR - pr, irisR - pr, pr * 2.0, pr * 2.0);
-        _pupil.path = GSCirclePath(CGPointMake(irisR, irisR), pr).CGPath;
+    _knobLayer.bounds = CGRectMake(0, 0, knobSize, knobSize);
+    _knobLayer.cornerRadius = knobSize / 2.0;
 
-        CGFloat headR = h * 0.11;
-        NSArray<CAShapeLayer *> *commas = @[_comma0, _comma1, _comma2];
-        for (NSUInteger i = 0; i < commas.count; i++) {
-            CAShapeLayer *c = commas[i];
-            CGFloat ang = -M_PI / 2.0 + (CGFloat)i * (2.0 * M_PI / 3.0);
-            CGPoint head = CGPointMake(irisR + irisR * 0.60 * cos(ang),
-                                       irisR + irisR * 0.60 * sin(ang));
-            c.frame = CGRectMake(0, 0, irisR * 2.0, irisR * 2.0);
-            c.path = GSMagatamaPath(head, headR, ang).CGPath;
+    if (animated && _lastKnobX >= 0 && fabs(cx - _lastKnobX) > 1.0) {
+        // 滑块滑动：弹簧动画
+        CASpringAnimation *spring = [CASpringAnimation animationWithKeyPath:@"position.x"];
+        spring.fromValue = @(_lastKnobX);
+        spring.toValue = @(cx);
+        spring.mass = 1.0;
+        spring.stiffness = 220.0;
+        spring.damping = 18.0;
+        spring.initialVelocity = 0.4;
+        spring.duration = spring.settlingDuration;
+        spring.fillMode = kCAFillModeForwards;
+        [_knobLayer addAnimation:spring forKey:@"gsSlide"];
+        _knobLayer.position = CGPointMake(cx, cy);
+    } else {
+        [_knobLayer removeAnimationForKey:@"gsSlide"];
+        _knobLayer.position = CGPointMake(cx, cy);
+    }
+    _lastKnobX = cx;
+}
+
+- (void)gsSyncRotation {
+    BOOL rotate = GSPrefBool(kGSKeyRotate, YES);
+    BOOL animate = GSPrefBool(kGSKeyAnimate, YES);
+    if (rotate && animate && (_knobPlayer.seq.frames.count > 0)) {
+        if (![_knobLayer animationForKey:@"gsSpin"]) {
+            CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+            spin.fromValue = @0.0;
+            spin.toValue = @(M_PI * 2.0);
+            spin.duration = GSPrefDouble(kGSKeyRotSec, 2.4);
+            spin.repeatCount = HUGE_VALF;
+            [_knobLayer addAnimation:spin forKey:@"gsSpin"];
         }
     } else {
-        CGFloat w = CGRectGetWidth(b);
-        CGFloat lineW = w * 0.38;
-        CGFloat gap = h * 0.20;
-        CGFloat cy = h / 2.0;
-        NSArray<CAShapeLayer *> *lines = @[_line0, _line1, _line2];
-        for (NSUInteger i = 0; i < lines.count; i++) {
-            CAShapeLayer *l = lines[i];
-            CGFloat y = cy - gap + (CGFloat)i * gap;
-            CGFloat x0 = (w - lineW) / 2.0;
-            l.frame = CGRectMake(0, 0, w, h);
-            l.lineWidth = h * 0.11;
-            UIBezierPath *lp = [UIBezierPath bezierPath];
-            [lp moveToPoint:CGPointMake(x0, y)];
-            [lp addLineToPoint:CGPointMake(x0 + lineW, y)];
-            l.path = lp.CGPath;
-        }
+        [_knobLayer removeAnimationForKey:@"gsSpin"];
     }
-    [self gsApplyState:_on animated:NO];
 }
 
 - (void)gsApplyState:(BOOL)on animated:(BOOL)animated {
     _on = on;
 
-    UIColor *bg, *feat;
-    GSStyleColors(_style, on, &bg, &feat);
+    // 当前状态对应的序列
+    _trackPlayer.seq = on ? _seqTrackOn : _seqTrackOff;
+    _knobPlayer.seq  = on ? _seqKnobOn  : _seqKnobOff;
+    _trackPlayer.idx = 0; _trackPlayer.acc = 0;
+    _knobPlayer.idx = 0;  _knobPlayer.acc = 0;
 
-    [CATransaction begin];
-    [CATransaction setAnimationDuration:animated ? 0.25 : 0.0];
-    _bg.fillColor = bg.CGColor;
-    if (_pupil)  _pupil.fillColor  = feat.CGColor;
-    if (_comma0) _comma0.fillColor = feat.CGColor;
-    if (_comma1) _comma1.fillColor = feat.CGColor;
-    if (_comma2) _comma2.fillColor = feat.CGColor;
-    if (_line0)  _line0.strokeColor = feat.CGColor;
-    if (_line1)  _line1.strokeColor = feat.CGColor;
-    if (_line2)  _line2.strokeColor = feat.CGColor;
-    [CATransaction commit];
-
-    if (animated) {
-        CASpringAnimation *spring = [CASpringAnimation animationWithKeyPath:@"transform.scale"];
-        spring.fromValue = @0.75;
-        spring.toValue = @1.0;
-        spring.mass = 1.0;
-        spring.stiffness = 200.0;
-        spring.damping = 14.0;
-        spring.initialVelocity = 0.4;
-        spring.duration = spring.settlingDuration;
-        [_group addAnimation:spring forKey:@"gsSpring"];
-    }
-
-    if (_style != 2) {
-        // 写轮眼类：开启 → 勾玉缓缓旋转；关闭 → 停止
-        if (on) {
-            if (![_group animationForKey:@"gsSpin"]) {
-                CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
-                spin.fromValue = @0.0;
-                spin.toValue = @(M_PI * 2.0);
-                spin.duration = 8.0;
-                spin.repeatCount = HUGE_VALF;
-                [_group addAnimation:spin forKey:@"gsSpin"];
-            }
-        } else {
-            [_group removeAnimationForKey:@"gsSpin"];
-            [_group removeAnimationForKey:@"gsSpring"];
-        }
-    }
+    [self gsLayoutAndRefreshAnimated:animated];
+    [self gsSyncRotation];
 }
 
 @end
 
-// ==================== 3. hook 系统 UISwitch 渲染元素 ====================
-// 只 hook 确定存在的方法（initWithFrame:/layoutSubviews 为 UIView 公开方法，
-// setIsOn: 经参考插件与真机验证存在）。此前误 hook 的 initWithStyle: 在该类上
-// 不存在，MSHookMessageEx 会崩溃——已移除。
+// ==================== 5. hook 系统 UISwitch 渲染元素 ====================
+// 只 hook 确认存在的方法（initWithFrame:/layoutSubviews/setIsOn:）
 static char kGSAssociatedKey;
 static NSHashTable *gsLiveViews;   // 弱引用存活视图，偏好变化时统一刷新
 
@@ -261,11 +299,11 @@ static BOOL GSReadSwitchState(UIView *element) {
     return NO;
 }
 
-static void GSInstallSharingan(UIView *element) {
-    if (!GSEnabled()) return;
+static void GSInstallArt(UIView *element) {
+    if (!GSPrefBool(kGSKeyEnabled, NO)) return;
     if (objc_getAssociatedObject(element, &kGSAssociatedKey)) return;   // 防重复
 
-    GSCustomSwitchView *v = [[GSCustomSwitchView alloc] initWithFrame:element.bounds];
+    GSArtView *v = [[GSArtView alloc] initWithFrame:element.bounds];
     v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     v.layer.zPosition = 9999.0;   // 盖住原生渲染，不隐藏原生视图避免破坏内部状态
     [element addSubview:v];
@@ -274,17 +312,16 @@ static void GSInstallSharingan(UIView *element) {
     if (!gsLiveViews) gsLiveViews = [NSHashTable weakObjectsHashTable];
     [gsLiveViews addObject:v];
 
-    [v gsLayoutAndRefresh];
     [v gsApplyState:GSReadSwitchState(element) animated:NO];
 }
 
-// 偏好变化（设置页切换款式/开关）→ 刷新所有存活视图，免注销生效
+// 偏好/素材变化 → 全部刷新，免注销生效
 static void GSOnPrefsChanged(CFNotificationCenterRef center, void *observer,
                              CFStringRef name, const void *object, CFDictionaryRef userInfo) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        for (GSCustomSwitchView *v in gsLiveViews) {
+        for (GSArtView *v in gsLiveViews) {
             if (v.superview == nil) continue;
-            [v gsLayoutAndRefresh];
+            [v gsReloadAll];
         }
     });
 }
@@ -294,25 +331,25 @@ static void GSOnPrefsChanged(CFNotificationCenterRef center, void *observer,
 - (instancetype)initWithFrame:(CGRect)frame {
     id orig = %orig;
     dispatch_async(dispatch_get_main_queue(), ^{
-        GSInstallSharingan((UIView *)orig);
+        GSInstallArt((UIView *)orig);
     });
     return orig;
 }
 
 - (void)layoutSubviews {
     %orig;
-    GSCustomSwitchView *v = objc_getAssociatedObject(self, &kGSAssociatedKey);
+    GSArtView *v = objc_getAssociatedObject(self, &kGSAssociatedKey);
     if (!v) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            GSInstallSharingan((UIView *)self);
+            GSInstallArt((UIView *)self);
         });
         return;
     }
     dispatch_async(dispatch_get_main_queue(), ^{
-        GSCustomSwitchView *vv = objc_getAssociatedObject(self, &kGSAssociatedKey);
+        GSArtView *vv = objc_getAssociatedObject(self, &kGSAssociatedKey);
         if (vv) {
             vv.frame = ((UIView *)self).bounds;
-            [vv gsLayoutAndRefresh];
+            [vv gsApplyState:GSReadSwitchState((UIView *)self) animated:NO];
         }
     });
 }
@@ -321,14 +358,14 @@ static void GSOnPrefsChanged(CFNotificationCenterRef center, void *observer,
 - (void)setIsOn:(BOOL)on {
     %orig;
     dispatch_async(dispatch_get_main_queue(), ^{
-        GSCustomSwitchView *v = objc_getAssociatedObject(self, &kGSAssociatedKey);
+        GSArtView *v = objc_getAssociatedObject(self, &kGSAssociatedKey);
         if (v) [v gsApplyState:on animated:YES];
     });
 }
 
 %end
 
-// ==================== 4. 构造：注册偏好变化通知 ====================
+// ==================== 6. 构造：注册偏好变化通知 ====================
 %ctor {
     if (!gsLiveViews) gsLiveViews = [NSHashTable weakObjectsHashTable];
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),

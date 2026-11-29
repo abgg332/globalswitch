@@ -26,3 +26,7 @@ after-stage::
 	@cp GSBeautify.plist "$(THEOS_STAGING_DIR)/Library/MobileSubstrate/DynamicLibraries/GSBeautify.plist"
 	@mkdir -p "$(THEOS_STAGING_DIR)/Library/PreferenceLoader/Preferences/"
 	@cp GSBeautifyEntry.plist "$(THEOS_STAGING_DIR)/Library/PreferenceLoader/Preferences/GSBeautifyPrefs.plist"
+	# 设置页 bundle 资源（theos 不会自动拷 Info.plist / Root.plist）
+	@mkdir -p "$(THEOS_STAGING_DIR)/Library/PreferenceBundles/GSBeautifyPrefs.bundle/"
+	@cp GSBeautifyPrefs/Info.plist "$(THEOS_STAGING_DIR)/Library/PreferenceBundles/GSBeautifyPrefs.bundle/Info.plist"
+	@cp GSBeautifyPrefs/Root.plist "$(THEOS_STAGING_DIR)/Library/PreferenceBundles/GSBeautifyPrefs.bundle/Root.plist"
